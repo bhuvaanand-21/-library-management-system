@@ -1,3 +1,4 @@
+const fs = require('fs');
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
@@ -58,15 +59,14 @@ function ensureDBReady() {
   return dbInitPromise;
 }
 
-// Backend home route (responds immediately so Render health/wake checks are fast)
-app.get('/', (req, res) => {
+// Health check & API info
+app.get('/api', (req, res) => {
   res.status(200).json({
     success: true,
     message: 'Library Management System Backend Running'
   });
 });
 
-// Health check
 app.get('/api/health', (req, res) => {
   res.json({ success: true, status: 'ok', message: 'API Working' });
 });
@@ -91,6 +91,25 @@ app.use('/api/books', bookRoutes);
 app.use('/api/issues', issueRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+
+// Serve built React frontend at / so the live URL opens the full web app UI
+const publicDir = path.join(__dirname, 'public');
+if (fs.existsSync(path.join(publicDir, 'index.html'))) {
+  app.use(express.static(publicDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/bookimg')) {
+      return next();
+    }
+    return res.sendFile(path.join(publicDir, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'Library Management System Backend Running'
+    });
+  });
+}
 
 // Global error handler (including multer file validation errors)
 app.use((err, req, res, next) => {
