@@ -39,6 +39,7 @@ export default function App() {
         <Navbar />
         <Routes>
           <Route path="/" element={<HomeLogin />} />
+          <Route path="/login" element={<HomeLogin />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/admin-login" element={<AdminLogin />} />

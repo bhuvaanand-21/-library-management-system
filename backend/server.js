@@ -16,9 +16,26 @@ const dashboardRoutes = require('./routes/dashboardRoutes');
 
 const app = express();
 
+const allowedOrigins = [
+  'http://localhost:5173',
+  ...(process.env.CLIENT_URL
+    ? process.env.CLIENT_URL.split(',').map((s) => s.trim()).filter(Boolean)
+    : [])
+];
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin)
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true
   })
 );
@@ -28,9 +45,17 @@ app.use(express.urlencoded({ extended: true }));
 // Serve uploaded book cover images statically at /bookimg
 app.use('/bookimg', express.static(path.join(__dirname, 'uploads', 'bookimg')));
 
+// Backend home route
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Library Management System Backend Running'
+  });
+});
+
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Online Library Management System API is running' });
+  res.json({ success: true, status: 'ok', message: 'API Working' });
 });
 
 // API Routes
