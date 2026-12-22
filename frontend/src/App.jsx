@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { wakeBackend } from './services/api';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -33,6 +34,10 @@ import StudentHistory from './pages/admin/StudentHistory';
 import AdminChangePassword from './pages/admin/AdminChangePassword';
 
 export default function App() {
+  useEffect(() => {
+    wakeBackend().catch(() => {});
+  }, []);
+
   return (
     <AuthProvider>
       <BrowserRouter>

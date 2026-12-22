@@ -45,7 +45,20 @@ app.use(express.urlencoded({ extended: true }));
 // Serve uploaded book cover images statically at /bookimg
 app.use('/bookimg', express.static(path.join(__dirname, 'uploads', 'bookimg')));
 
-// Backend home route
+let dbInitPromise = null;
+function ensureDBReady() {
+  if (!dbInitPromise) {
+    dbInitPromise = connectDB()
+      .then(() => seedIfEmpty())
+      .catch((err) => {
+        dbInitPromise = null;
+        throw err;
+      });
+  }
+  return dbInitPromise;
+}
+
+// Backend home route (responds immediately so Render health/wake checks are fast)
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
@@ -56,6 +69,17 @@ app.get('/', (req, res) => {
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({ success: true, status: 'ok', message: 'API Working' });
+});
+
+// Ensure MongoDB connection & initial seed are ready before handling data routes
+app.use('/api', async (req, res, next) => {
+  if (req.path === '/health') return next();
+  try {
+    await ensureDBReady();
+    next();
+  } catch (err) {
+    res.status(503).json({ message: 'Database connecting, please try again shortly' });
+  }
 });
 
 // API Routes
@@ -77,17 +101,12 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 if (require.main === module) {
-  connectDB()
-    .then(async () => {
-      await seedIfEmpty();
-      app.listen(PORT, () => {
-        console.log(`Server running on http://localhost:${PORT}`);
-      });
-    })
-    .catch((err) => {
-      console.error('Failed to connect to MongoDB:', err.message);
-      process.exit(1);
-    });
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+  ensureDBReady().catch((err) => {
+    console.error('MongoDB initialization error:', err.message);
+  });
 }
 
 module.exports = app;

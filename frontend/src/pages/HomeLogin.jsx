@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../services/api';
+import api, { wakeBackend } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 const SLIDES = ['/assets/img/1.jpg', '/assets/img/2.jpg', '/assets/img/3.jpg'];
@@ -11,8 +11,28 @@ export default function HomeLogin() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [waking, setWaking] = useState(false);
   const { loginSession } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    const slowTimer = setTimeout(() => {
+      if (active) setWaking(true);
+    }, 1500);
+    wakeBackend()
+      .then(() => {
+        if (active) setWaking(false);
+      })
+      .catch(() => {
+        if (active) setWaking(false);
+      })
+      .finally(() => clearTimeout(slowTimer));
+    return () => {
+      active = false;
+      clearTimeout(slowTimer);
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -95,6 +115,11 @@ export default function HomeLogin() {
             <div className="panel panel-info">
               <div className="panel-heading">LOGIN FORM</div>
               <div className="panel-body">
+                {waking && (
+                  <div className="alert alert-info">
+                    Waking up server (free tier cold start may take 20–40 seconds)...
+                  </div>
+                )}
                 {error && <div className="alert alert-danger">{error}</div>}
                 <form onSubmit={handleSubmit}>
                   <div className="form-group">

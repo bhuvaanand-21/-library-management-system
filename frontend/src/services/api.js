@@ -10,6 +10,7 @@ const SERVER_ORIGIN = RAW_API_URL.replace(/\/api$/, '');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -28,9 +29,22 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (res) => res,
-  (err) => {
-    const url = err.config?.url || '';
-    if (err.response?.status === 401 && !url.includes('/login')) {
+  async (err) => {
+    const config = err.config;
+    const status = err.response?.status;
+    const isColdStartRetryable =
+      config &&
+      !config._retriedColdStart &&
+      (!err.response || err.code === 'ECONNABORTED' || status === 502 || status === 503 || status === 504);
+
+    if (isColdStartRetryable) {
+      config._retriedColdStart = true;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      return api(config);
+    }
+
+    const url = config?.url || '';
+    if (status === 401 && !url.includes('/login')) {
       const rawUser = localStorage.getItem('olms_user');
       const wasAdmin = rawUser ? JSON.parse(rawUser)?.role === 'admin' : false;
       localStorage.removeItem('olms_token');
@@ -40,6 +54,20 @@ api.interceptors.response.use(
     return Promise.reject(err);
   }
 );
+
+let wakePromise = null;
+/**
+ * Ping /api/health to wake a sleeping Render backend as soon as the app opens.
+ */
+export function wakeBackend() {
+  if (!wakePromise) {
+    wakePromise = api.get('/health').catch((err) => {
+      wakePromise = null;
+      throw err;
+    });
+  }
+  return wakePromise;
+}
 
 export function getBookImageUrl(filename) {
   if (!filename) return '/assets/img/logo.png';
